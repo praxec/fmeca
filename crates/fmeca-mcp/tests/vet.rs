@@ -14,7 +14,7 @@ use std::sync::Arc;
 use fmeca::{Engine, FilesystemStore, MatrixStrategy};
 use fmeca_mcp::jev::fake::FakeJudge;
 use fmeca_mcp::jev::{
-    Answer, Decisions, JevConfig, JudgmentModel, OpenRouterJudge, Question, Unavailable,
+    Answer, Decisions, JevConfig, JudgmentModel, Question, TypeSafeJudge, Unavailable,
     UnavailableReason,
 };
 use fmeca_mcp::vet::{CHECKS, plan_questions, subject_from_analysis};
@@ -569,15 +569,15 @@ fn tools_list_adds_vet_and_keeps_the_eight() {
 
 // --- live ----------------------------------------------------------------------------
 
-/// Spends about a cent on OpenRouter. Run explicitly with
+/// Makes a paid direct TypeSafe request. Run explicitly with
 /// `cargo test -p fmeca-mcp --features test-fakes --test vet -- --ignored --nocapture`.
 #[tokio::test]
-#[ignore = "live OpenRouter call; needs OPENROUTER_API_KEY and spends money"]
+#[ignore = "live TypeSafe call; needs TYPESAFE_JEV_API_KEY and spends money"]
 async fn vet_live_against_openrouter() {
     let config = JevConfig::from_env()
         .expect("valid config")
-        .expect("OPENROUTER_API_KEY is set");
-    let (srv, _d) = judged(Arc::new(OpenRouterJudge::new(&config)));
+        .expect("TYPESAFE_JEV_API_KEY is set");
+    let (srv, _d) = judged(Arc::new(TypeSafeJudge::new(&config)));
     let result = srv.vet(analysis(1, 1)).await.unwrap();
     eprintln!(
         "live vet: status={} model={} cost={} questions_sent={}",

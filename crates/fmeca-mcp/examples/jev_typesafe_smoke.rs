@@ -1,10 +1,10 @@
-//! Live smoke test of Jev on OpenRouter's System One endpoint (spike #22).
+//! Live smoke test of Jev on TypeSafe's direct System One endpoint.
 //!
 //! Sends ONE request with three questions (Noul, Score, Choice) about a
 //! fixed FMECA state, through rig-typesafeai's `JevConfig` wire and rig's
 //! HTTP driver, and prints the parsed answers, the reported model, `usage`
 //! (with `cost`) and the wall latency. The key is read from
-//! `OPENROUTER_API_KEY` and is never printed.
+//! `TYPESAFE_JEV_API_KEY` and is never printed.
 //!
 //! The request/reply path is ported from cpm-planner `src/llm/jev.rs`: the
 //! request is rig-typesafeai's, only the reply type is ours (`Reply`), because
@@ -12,7 +12,7 @@
 //! must be an object with a `total`, while OpenRouter reports `usage.cost` as
 //! a bare number. `lenient_usage` reads `usage` tolerantly.
 //!
-//! Run: `cargo run -p fmeca-mcp --example jev_openrouter_smoke` (spends money).
+//! Run: `cargo run -p fmeca-mcp --example jev_typesafe_smoke` (spends money).
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -30,8 +30,8 @@ use rig_typesafeai::{DynamicQuery, JevConfig, Query};
 use serde::Deserialize;
 use serde_json::json;
 
-const MODEL: &str = "typesafe/jev-1.13";
-const ENDPOINT: &str = "https://openrouter.ai/api/v1/systemone";
+const MODEL: &str = "jev-1.16.0";
+const ENDPOINT: &str = "https://api.typesafe.ai/v1/systemone";
 
 /// One Jev evaluation whose reply decodes as [`Reply`].
 struct Evaluation;
@@ -224,12 +224,12 @@ fn questions() -> BTreeMap<String, Question> {
 
 #[tokio::main]
 async fn main() {
-    let Ok(key) = std::env::var("OPENROUTER_API_KEY") else {
-        eprintln!("OPENROUTER_API_KEY not set");
+    let Ok(key) = std::env::var("TYPESAFE_JEV_API_KEY") else {
+        eprintln!("TYPESAFE_JEV_API_KEY not set");
         std::process::exit(2);
     };
     if key.is_empty() {
-        eprintln!("OPENROUTER_API_KEY not set");
+        eprintln!("TYPESAFE_JEV_API_KEY not set");
         std::process::exit(2);
     }
     let scrub = |text: &str| text.replace(&key, "[redacted]");
