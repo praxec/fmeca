@@ -1,12 +1,12 @@
-//! Jev on OpenRouter: configuration, the redacted key, the advisory
+//! Jev on direct TypeSafe: configuration, the redacted key, the advisory
 //! [`JudgmentModel`] seam and its failure classes.
 //!
-//! [`JevConfig::from_env`] reads the OpenRouter key and the Jev settings.
+//! [`JevConfig::from_env`] reads the direct TypeSafe key and the Jev settings.
 //! `Ok(None)` means "no key configured"; callers report
 //! [`UnavailableReason::NoKey`] rather than failing. [`JudgmentModel`] is the
 //! one async seam the advisory `vet` tool depends on, so it is testable with
-//! `fake::FakeJudge` (behind the `test-fakes` feature). [`client::OpenRouterJudge`] implements it with
-//! `rig-typesafeai` pointed at OpenRouter's System One endpoint.
+//! `fake::FakeJudge` (behind the `test-fakes` feature). [`client::TypeSafeJudge`] implements it with
+//! `rig-typesafeai` pointed at TypeSafe's System One endpoint.
 //!
 //! # Key hygiene
 //!
@@ -26,26 +26,24 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::time::Duration;
 
-pub use client::OpenRouterJudge;
+pub use client::TypeSafeJudge;
 pub use rig_typesafeai::types::{Answer, Question, Usage};
 
-/// Environment variable holding the OpenRouter key.
-pub const OPENROUTER_API_KEY_ENV: &str = "OPENROUTER_API_KEY";
-/// Environment variable overriding the Jev model id.
+/// Environment variable holding the direct TypeSafe key.
+pub const TYPESAFE_JEV_API_KEY_ENV: &str = "TYPESAFE_JEV_API_KEY";
+/// An optional assertion of the pinned Jev model id.
 pub const JEV_MODEL_ENV: &str = "FMECA_JEV_MODEL";
 /// Environment variable bounding every Jev call, in whole seconds.
 pub const JEV_TIMEOUT_ENV: &str = "FMECA_JEV_TIMEOUT_SECS";
 
 /// Default Jev model on OpenRouter.
-pub const DEFAULT_JEV_MODEL: &str = "typesafe/jev-1.13";
-/// Default Jev endpoint: OpenRouter's System One route.
-pub const DEFAULT_JEV_ENDPOINT: &str = "https://openrouter.ai/api/v1/systemone";
+pub const DEFAULT_JEV_MODEL: &str = "jev-1.16.0";
+/// Default Jev endpoint: TypeSafe's System One route.
+pub const DEFAULT_JEV_ENDPOINT: &str = "https://api.typesafe.ai/v1/systemone";
 /// Default per-call timeout, in seconds.
 pub const DEFAULT_TIMEOUT_SECS: u64 = 30;
 /// Inclusive bounds for [`JEV_TIMEOUT_ENV`], in seconds.
 pub const TIMEOUT_SECS_RANGE: std::ops::RangeInclusive<u64> = 1..=300;
-/// Longest accepted [`JEV_MODEL_ENV`] value, in chars.
-pub const MAX_MODEL_ID_CHARS: usize = 128;
 /// Longest provider-reported model id kept in [`Decisions::model`], in chars.
 pub const MAX_REPORTED_MODEL_CHARS: usize = 64;
 
@@ -56,7 +54,7 @@ pub const MAX_DETAIL_CHARS: usize = 300;
 /// Shortest key prefix treated as a leak when it ends a truncated excerpt.
 const MIN_KEY_FRAGMENT_CHARS: usize = 8;
 
-/// The OpenRouter key. `Debug` is redacted; there is deliberately no
+/// The direct TypeSafe key. `Debug` is redacted; there is deliberately no
 /// `Display` or `Serialize`.
 #[derive(Clone, PartialEq, Eq)]
 pub struct ApiKey(String);
@@ -136,7 +134,7 @@ impl JevConfig {
     }
 
     /// Read the process environment. `Ok(None)` when
-    /// [`OPENROUTER_API_KEY_ENV`] is unset or empty.
+    /// [`TYPESAFE_JEV_API_KEY_ENV`] is unset or empty.
     pub fn from_env() -> Result<Option<JevConfig>, Unavailable> {
         Self::from_lookup(|name| std::env::var(name).ok())
     }
@@ -145,8 +143,8 @@ impl JevConfig {
     /// process env).
     ///
     /// A blank value counts as unset. [`JEV_TIMEOUT_ENV`] must be an integer
-    /// in [`TIMEOUT_SECS_RANGE`] and [`JEV_MODEL_ENV`] must be 1..=128 chars
-    /// of `[A-Za-z0-9._:/-]` without the key; otherwise the result is
+    /// in [`TIMEOUT_SECS_RANGE`] and [`JEV_MODEL_ENV`] must be the exact
+    /// supported model id; otherwise the result is
     /// [`UnavailableReason::BadConfig`], whose detail names the variable but
     /// never echoes its value. The settings are validated even when no key
     /// is set, so a bad configuration is never reported as `no_key` later.
@@ -154,24 +152,34 @@ impl JevConfig {
         get: impl Fn(&str) -> Option<String>,
     ) -> Result<Option<JevConfig>, Unavailable> {
         let non_blank = |name: &str| get(name).filter(|v| !v.trim().is_empty());
-        let key = non_blank(OPENROUTER_API_KEY_ENV).map(|k| ApiKey::new(k.trim()));
+        let key = non_blank(TYPESAFE_JEV_API_KEY_ENV).map(|k| ApiKey::new(k.trim()));
 
         let timeout = match non_blank(JEV_TIMEOUT_ENV) {
             Some(raw) => parse_timeout(&raw)?,
             None => Duration::from_secs(DEFAULT_TIMEOUT_SECS),
         };
-        let model = match non_blank(JEV_MODEL_ENV) {
-            Some(raw) => Some(parse_model(raw.trim(), key.as_ref())?),
-            None => None,
+        if non_blank(JEV_MODEL_ENV).is_some_and(|raw| raw.trim() != DEFAULT_JEV_MODEL) {
+            return Err(Unavailable::fixed(
+                UnavailableReason::BadConfig,
+                format!("{JEV_MODEL_ENV} must be {DEFAULT_JEV_MODEL}"),
+            ));
+        }
+        let endpoint = match non_blank("TYPESAFE_BASE_URL").as_deref().map(str::trim) {
+            None | Some("https://api.typesafe.ai") => DEFAULT_JEV_ENDPOINT,
+            Some("https://api.us.typesafe.ai") => "https://api.us.typesafe.ai/v1/systemone",
+            Some(_) => {
+                return Err(Unavailable::fixed(
+                    UnavailableReason::BadConfig,
+                    "TYPESAFE_BASE_URL must be a direct TypeSafe origin",
+                ));
+            }
         };
         let Some(key) = key else {
             return Ok(None);
         };
         let mut config = Self::new(key);
         config.timeout = timeout;
-        if let Some(model) = model {
-            config.model = model;
-        }
+        config.endpoint = endpoint.to_owned();
         Ok(Some(config))
     }
 }
@@ -190,35 +198,11 @@ fn parse_timeout(raw: &str) -> Result<Duration, Unavailable> {
         })
 }
 
-/// A model id: 1..=[`MAX_MODEL_ID_CHARS`] chars of `[A-Za-z0-9._:/-]`, not
-/// containing `key`. The value is never echoed.
-fn parse_model(raw: &str, key: Option<&ApiKey>) -> Result<String, Unavailable> {
-    let invalid = |rule: &str| {
-        Err(Unavailable::fixed(
-            UnavailableReason::BadConfig,
-            format!("{JEV_MODEL_ENV} {rule}"),
-        ))
-    };
-    if raw.chars().count() > MAX_MODEL_ID_CHARS {
-        return invalid("must be at most 128 characters");
-    }
-    if !raw
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '/' | '-'))
-    {
-        return invalid("may only contain A-Z a-z 0-9 . _ : / -");
-    }
-    if key.is_some_and(|key| !key.expose().is_empty() && raw.contains(key.expose())) {
-        return invalid("must not contain the OpenRouter key");
-    }
-    Ok(raw.to_string())
-}
-
 /// Why Jev could not judge. Serialized as snake_case into tool output.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum UnavailableReason {
-    /// No OpenRouter key is configured.
+    /// No direct TypeSafe key is configured.
     NoKey,
     /// No reply within the configured timeout.
     Timeout,
@@ -271,7 +255,7 @@ impl Unavailable {
     pub fn no_key() -> Self {
         Self::fixed(
             UnavailableReason::NoKey,
-            format!("{OPENROUTER_API_KEY_ENV} is not set"),
+            format!("{TYPESAFE_JEV_API_KEY_ENV} is not set"),
         )
     }
 }
@@ -370,7 +354,7 @@ mod tests {
     #[test]
     fn model_with_bad_chars_is_bad_config() {
         let result = JevConfig::from_lookup(|name| match name {
-            OPENROUTER_API_KEY_ENV => Some(KEY.to_string()),
+            TYPESAFE_JEV_API_KEY_ENV => Some(KEY.to_string()),
             JEV_MODEL_ENV => Some("typesafe/jev 1.13".to_string()),
             _ => None,
         });
@@ -383,7 +367,7 @@ mod tests {
     #[test]
     fn model_containing_key_is_bad_config_without_echo() {
         let result = JevConfig::from_lookup(|name| match name {
-            OPENROUTER_API_KEY_ENV => Some(KEY.to_string()),
+            TYPESAFE_JEV_API_KEY_ENV => Some(KEY.to_string()),
             JEV_MODEL_ENV => Some(format!("x{KEY}")),
             _ => None,
         });

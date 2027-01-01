@@ -250,15 +250,15 @@ fn serve() -> anyhow::Result<()> {
     tokio::runtime::Runtime::new()?.block_on(server.serve_stdio())
 }
 
-/// Give the server a Jev judge when `OPENROUTER_API_KEY` is set. A rejected
+/// Give the server a Jev judge when `TYPESAFE_JEV_API_KEY` is set. A rejected
 /// configuration disables `vet` and is reported by it as `bad_config`.
 #[cfg(feature = "jev")]
 fn with_jev(server: FmecaServer) -> FmecaServer {
-    use fmeca_mcp::jev::{JevConfig, JudgmentModel, OpenRouterJudge};
+    use fmeca_mcp::jev::{JevConfig, JudgmentModel, TypeSafeJudge};
 
     match JevConfig::from_env() {
         Ok(Some(config)) => {
-            let judge: Arc<dyn JudgmentModel> = Arc::new(OpenRouterJudge::new(&config));
+            let judge: Arc<dyn JudgmentModel> = Arc::new(TypeSafeJudge::new(&config));
             server.with_judge(Some(judge))
         }
         Ok(None) => server.with_judge(None),

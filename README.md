@@ -119,7 +119,7 @@ the state is lost when the container exits). `FMECA_STATE_DIR` points the
 server at that folder even before `fmeca-mcp init` has created it:
 
 ```sh
-docker run -i --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work -e FMECA_STATE_DIR=/work/.fmeca -e OPENROUTER_API_KEY ghcr.io/praxec/fmeca:0.1.0
+docker run -i --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work -e FMECA_STATE_DIR=/work/.fmeca -e TYPESAFE_JEV_API_KEY ghcr.io/praxec/fmeca:0.1.0
 ```
 
 ### From source
@@ -155,13 +155,13 @@ Use `"command": "fmeca-mcp"` (or its alias `"command": "fmeca"`) with
 [mcp_servers.fmeca]
 command = "npx"
 args = ["-y", "@matthew-cochran/fmeca"]
-env_vars = ["OPENROUTER_API_KEY"]
+env_vars = ["TYPESAFE_JEV_API_KEY"]
 ```
 
 Every client, with the skills install for each (including Cursor's `.cursor/mcp.json` entry), is in
 [docs/AGENT-INSTALL.md](docs/AGENT-INSTALL.md). The key is optional (only `vet`
 uses it) and is never written to a config file: pass it as
-`"env": { "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}" }` where the client
+`"env": { "TYPESAFE_JEV_API_KEY": "${TYPESAFE_JEV_API_KEY}" }` where the client
 expands variables, or let the server inherit it from the environment.
 
 ## Tool surface
@@ -177,7 +177,7 @@ expands variables, or let the server inherit it from the environment.
 | `scoring.catalog` | The fixed observation vocabulary for a strategy — the ids the caller draws from. |
 | `analyze` | Stateless one-shot: hand over an entire analysis, get back the entire computed report. No session, no persistence. |
 | `session.list` | Every analysis in the state dir (the project's `.fmeca/` when there is one), with its metadata, standing counts (excluded failure modes are counted separately), `ready`, `ready_verified` and resolution counts. Filters: `level`, `aspect`, `parent`. A log that fails to replay is listed with its error. |
-| `vet` | Advisory: asks Jev (via OpenRouter, needs `OPENROUTER_API_KEY`) whether observations, mitigations, coverage and readiness hold up, and returns probabilities beside the deterministic gate. Never writes or changes a score; without a key it reports `vet_unavailable`. |
+| `vet` | Advisory: asks Jev (via direct TypeSafe, needs `TYPESAFE_JEV_API_KEY`) whether observations, mitigations, coverage and readiness hold up, and returns probabilities beside the deterministic gate. Never writes or changes a score; without a key it reports `vet_unavailable`. |
 | `actions.suggest` | Read-only. Reads a session (or an inline analysis) under a [risk policy](docs/policies.md) and suggests actions: per-failure-mode risk bands, evidence confidence, dispositions, tagged actions and a sign-off verdict. Never changes the analysis or the log. |
 | `policy.list` | Read-only. The built-in policy presets and the project's `.fmeca/policies/` files, each with its name, hash and class. A project file that does not load is listed with its `error`. |
 
@@ -225,7 +225,7 @@ action catalog are in [docs/policies.md](docs/policies.md).
 | Variable | Default | Effect |
 |----------|---------|--------|
 | `FMECA_STATE_DIR` | nearest `.fmeca/`, else `$XDG_DATA_HOME/fmeca-mcp` (or `$HOME/.local/share/fmeca-mcp`), else `./fmeca-state` | Where the per-session logs live. |
-| `OPENROUTER_API_KEY` | unset | Enables the optional `vet` tool. Read from the environment only. |
+| `TYPESAFE_JEV_API_KEY` | unset | Enables the optional `vet` tool. Read from the environment only. |
 | `FMECA_JEV_MODEL` | `typesafe/jev-1.13` | The model `vet` asks. |
 | `FMECA_JEV_TIMEOUT_SECS` | `30` | `vet` request timeout, in seconds. |
 

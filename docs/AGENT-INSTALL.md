@@ -21,11 +21,11 @@ Do the steps in order for one client. Each client section is self-contained.
   | Docker | Docker | `docker run -i --rm ghcr.io/praxec/fmeca:0.1.0` |
 
 - The server is offline. The one exception is the optional `vet` tool, which
-  asks Jev (through OpenRouter) for a second opinion and needs
-  `OPENROUTER_API_KEY`. **`vet` is optional: every other tool works without a
+  asks Jev (through direct TypeSafe) for a second opinion and needs
+  `TYPESAFE_JEV_API_KEY`. **`vet` is optional: every other tool works without a
   key**, and `vet` without one reports `vet_unavailable`.
 - **Never write a key into a config file.** Every snippet here either refers to
-  `${OPENROUTER_API_KEY}` or inherits the variable from the environment your
+  `${TYPESAFE_JEV_API_KEY}` or inherits the variable from the environment your
   client was started in. Export the key in your shell profile; do not paste it
   into JSON or TOML.
 
@@ -145,7 +145,7 @@ You should see six names, from `compat-0.1` to `confidence-view`.
    # binary
    claude mcp add --transport stdio --scope user fmeca -- fmeca-mcp
    # Docker, analyses kept in the repo you launch from (see the .fmeca/ section)
-   claude mcp add --transport stdio --scope local fmeca -- docker run -i --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work -e FMECA_STATE_DIR=/work/.fmeca -e OPENROUTER_API_KEY ghcr.io/praxec/fmeca:0.1.0
+   claude mcp add --transport stdio --scope local fmeca -- docker run -i --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work -e FMECA_STATE_DIR=/work/.fmeca -e TYPESAFE_JEV_API_KEY ghcr.io/praxec/fmeca:0.1.0
    ```
 
    For the Docker variant use `--scope local`: the shell expands `$PWD` when you
@@ -154,7 +154,7 @@ You should see six names, from `compat-0.1` to `confidence-view`.
 
    `--scope project` writes `.mcp.json` in the project root, which you can
    commit. Written by hand it looks like this (Claude Code expands
-   `${OPENROUTER_API_KEY}` from your environment):
+   `${TYPESAFE_JEV_API_KEY}` from your environment):
 
    ```json
    {
@@ -163,7 +163,7 @@ You should see six names, from `compat-0.1` to `confidence-view`.
          "type": "stdio",
          "command": "npx",
          "args": ["-y", "@matthew-cochran/fmeca"],
-         "env": { "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}" }
+         "env": { "TYPESAFE_JEV_API_KEY": "${TYPESAFE_JEV_API_KEY}" }
        }
      }
    }
@@ -172,7 +172,7 @@ You should see six names, from `compat-0.1` to `confidence-view`.
    For the binary use `"command": "fmeca-mcp"` and `"args": []`. For Docker
    (without a mount, so state is lost when the container exits) use
    `"command": "docker"` and
-   `"args": ["run", "-i", "--rm", "-e", "OPENROUTER_API_KEY", "ghcr.io/praxec/fmeca:0.1.0"]`.
+   `"args": ["run", "-i", "--rm", "-e", "TYPESAFE_JEV_API_KEY", "ghcr.io/praxec/fmeca:0.1.0"]`.
 
 3. Restart Claude Code, run `/mcp` to see `fmeca` connected, then
    [verify](#verify-any-install).
@@ -212,8 +212,8 @@ macOS or Linux (`~/bin/fmeca-desktop.sh`, `chmod 700`; on Linux replace the
 
 ```sh
 #!/bin/sh
-OPENROUTER_API_KEY="$(security find-generic-password -s fmeca-openrouter -w)" || unset OPENROUTER_API_KEY
-export OPENROUTER_API_KEY
+TYPESAFE_JEV_API_KEY="$(security find-generic-password -s fmeca-openrouter -w)" || unset TYPESAFE_JEV_API_KEY
+export TYPESAFE_JEV_API_KEY
 exec /absolute/path/to/fmeca-mcp
 ```
 
@@ -221,7 +221,7 @@ Windows (`fmeca-desktop.ps1`, key stored in Credential Manager, here read with
 the CredentialManager module):
 
 ```powershell
-$env:OPENROUTER_API_KEY = (Get-StoredCredential -Target fmeca-openrouter).GetNetworkCredential().Password
+$env:TYPESAFE_JEV_API_KEY = (Get-StoredCredential -Target fmeca-openrouter).GetNetworkCredential().Password
 & 'C:\absolute\path\to\fmeca-mcp.exe'
 ```
 
@@ -260,12 +260,12 @@ not recommended.
    [mcp_servers.fmeca]
    command = "npx"
    args = ["-y", "@matthew-cochran/fmeca"]
-   env_vars = ["OPENROUTER_API_KEY"]
+   env_vars = ["TYPESAFE_JEV_API_KEY"]
    ```
 
    For the binary use `command = "fmeca-mcp"` and `args = []`. For Docker use
    `command = "docker"` and
-   `args = ["run", "-i", "--rm", "-e", "OPENROUTER_API_KEY", "ghcr.io/praxec/fmeca:0.1.0"]`.
+   `args = ["run", "-i", "--rm", "-e", "TYPESAFE_JEV_API_KEY", "ghcr.io/praxec/fmeca:0.1.0"]`.
 
 3. Restart Codex, run `/mcp`, then [verify](#verify-any-install).
 
@@ -289,7 +289,7 @@ not recommended.
          "type": "stdio",
          "command": "npx",
          "args": ["-y", "@matthew-cochran/fmeca"],
-         "env": { "OPENROUTER_API_KEY": "${env:OPENROUTER_API_KEY}" }
+         "env": { "TYPESAFE_JEV_API_KEY": "${env:TYPESAFE_JEV_API_KEY}" }
        }
      }
    }
@@ -297,7 +297,7 @@ not recommended.
 
    For the binary use `"command": "fmeca-mcp"` and `"args": []`. For Docker use
    `"command": "docker"` and
-   `"args": ["run", "-i", "--rm", "-e", "OPENROUTER_API_KEY", "ghcr.io/praxec/fmeca:0.1.0"]`.
+   `"args": ["run", "-i", "--rm", "-e", "TYPESAFE_JEV_API_KEY", "ghcr.io/praxec/fmeca:0.1.0"]`.
    Cursor expands `${env:NAME}` in the `env` block, which also works when Cursor
    is started from the Dock or Start menu and so does not inherit shell
    variables. Omit the `env` line if you do not use `vet`.
@@ -325,7 +325,7 @@ not recommended.
          "type": "stdio",
          "command": "npx",
          "args": ["-y", "@matthew-cochran/fmeca"],
-         "env": { "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}" }
+         "env": { "TYPESAFE_JEV_API_KEY": "${TYPESAFE_JEV_API_KEY}" }
        }
      }
    }
@@ -333,7 +333,7 @@ not recommended.
 
    For the binary use `"command": "fmeca-mcp"` and `"args": []`. For Docker use
    `"command": "docker"` and
-   `"args": ["run", "-i", "--rm", "-e", "OPENROUTER_API_KEY", "ghcr.io/praxec/fmeca:0.1.0"]`.
+   `"args": ["run", "-i", "--rm", "-e", "TYPESAFE_JEV_API_KEY", "ghcr.io/praxec/fmeca:0.1.0"]`.
    VS Code can also add it to your user profile with
    `code --add-mcp '{"name":"fmeca","command":"npx","args":["-y","@matthew-cochran/fmeca"]}'`.
 
@@ -368,7 +368,7 @@ not recommended.
        "fmeca": {
          "command": "npx",
          "args": ["-y", "@matthew-cochran/fmeca"],
-         "env": { "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}" }
+         "env": { "TYPESAFE_JEV_API_KEY": "${TYPESAFE_JEV_API_KEY}" }
        }
      }
    }
@@ -376,7 +376,7 @@ not recommended.
 
    For the binary use `"command": "fmeca-mcp"` and `"args": []`. For Docker use
    `"command": "docker"` and
-   `"args": ["run", "-i", "--rm", "-e", "OPENROUTER_API_KEY", "ghcr.io/praxec/fmeca:0.1.0"]`.
+   `"args": ["run", "-i", "--rm", "-e", "TYPESAFE_JEV_API_KEY", "ghcr.io/praxec/fmeca:0.1.0"]`.
 
 3. Restart Gemini CLI, run `/mcp`, then [verify](#verify-any-install).
 
@@ -455,7 +455,7 @@ A container only sees `.fmeca/` if the project is mounted. Use this as the
 in-repo variant:
 
 ```sh
-docker run -i --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work -e FMECA_STATE_DIR=/work/.fmeca -e OPENROUTER_API_KEY ghcr.io/praxec/fmeca:0.1.0
+docker run -i --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work -e FMECA_STATE_DIR=/work/.fmeca -e TYPESAFE_JEV_API_KEY ghcr.io/praxec/fmeca:0.1.0
 ```
 
 The `-w /work` makes the project root the working directory, and
@@ -489,7 +489,7 @@ sign-off summary. The level detail is in
 | Variable | Default | Effect |
 |----------|---------|--------|
 | `FMECA_STATE_DIR` | nearest `.fmeca/`, else the user data dir | Where the session logs live. |
-| `OPENROUTER_API_KEY` | unset | Enables `vet`. Read from the environment only; never put it in a file. |
+| `TYPESAFE_JEV_API_KEY` | unset | Enables `vet`. Read from the environment only; never put it in a file. |
 | `FMECA_JEV_MODEL` | `typesafe/jev-1.13` | The model `vet` asks. |
 | `FMECA_JEV_TIMEOUT_SECS` | `30` | Per-request timeout for `vet`, in seconds. |
 
@@ -503,7 +503,7 @@ sign-off summary. The level detail is in
 - **The skills do not show up.** Restart the client. Cursor and Copilot can list
   a skill twice if you install more than one target; that is harmless.
 - **`vet` returns `vet_unavailable`.** No key reached the server. Export
-  `OPENROUTER_API_KEY` in the environment the client starts from. This does not
+  `TYPESAFE_JEV_API_KEY` in the environment the client starts from. This does not
   affect any other tool.
 - **Analyses are missing the next day.** The server was not started where it
   can see `.fmeca/`, or a Docker run had no mount. See

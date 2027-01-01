@@ -10,8 +10,8 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use fmeca_mcp::jev::{
-    Answer, DEFAULT_JEV_MODEL, DEFAULT_TIMEOUT_SECS, JevConfig, JudgmentModel,
-    OPENROUTER_API_KEY_ENV, OpenRouterJudge, Question, Unavailable, UnavailableReason,
+    Answer, DEFAULT_JEV_MODEL, DEFAULT_TIMEOUT_SECS, JevConfig, JudgmentModel, Question,
+    TYPESAFE_JEV_API_KEY_ENV, TypeSafeJudge, Unavailable, UnavailableReason,
 };
 use serde_json::json;
 use wiremock::matchers::{method, path};
@@ -28,7 +28,7 @@ fn lookup<'a>(vars: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String>
 }
 
 fn config_with_key() -> JevConfig {
-    JevConfig::from_lookup(lookup(&[(OPENROUTER_API_KEY_ENV, KEY)]))
+    JevConfig::from_lookup(lookup(&[(TYPESAFE_JEV_API_KEY_ENV, KEY)]))
         .expect("valid config")
         .expect("key is set")
 }
@@ -44,11 +44,11 @@ fn noul_question() -> BTreeMap<String, Question> {
 }
 
 /// A judge pointed at `server` with a `timeout`.
-fn judge_for(server: &MockServer, timeout: Duration) -> OpenRouterJudge {
+fn judge_for(server: &MockServer, timeout: Duration) -> TypeSafeJudge {
     let mut config = config_with_key();
     config.endpoint = format!("{}/api/v1/systemone", server.uri());
     config.timeout = timeout;
-    OpenRouterJudge::new(&config)
+    TypeSafeJudge::new(&config)
 }
 
 /// One `decide` against a server answering every POST with `response`.
@@ -93,7 +93,7 @@ fn default_timeout_is_30s() {
 #[test]
 fn timeout_out_of_range_is_bad_config() {
     let result = JevConfig::from_lookup(lookup(&[
-        (OPENROUTER_API_KEY_ENV, KEY),
+        (TYPESAFE_JEV_API_KEY_ENV, KEY),
         (fmeca_mcp::jev::JEV_TIMEOUT_ENV, "0"),
     ]));
     assert_eq!(
@@ -178,7 +178,7 @@ async fn refused_connection_maps_to_network() {
     // A real refusal returns early; Windows runners take 1-2 s to refuse on
     // loopback, so the bound is generous.
     config.timeout = Duration::from_secs(20);
-    let error = OpenRouterJudge::new(&config)
+    let error = TypeSafeJudge::new(&config)
         .decide(json!({"failure_mode": "fm-1"}), noul_question())
         .await
         .map(|_| ())
@@ -186,14 +186,14 @@ async fn refused_connection_maps_to_network() {
     assert_eq!(error, Err(UnavailableReason::Network));
 }
 
-/// Spends about a cent on OpenRouter. Run explicitly with
+/// Makes a paid direct TypeSafe request. Run explicitly with
 /// `cargo test -p fmeca-mcp --features test-fakes --test jev_client -- --ignored`.
 #[tokio::test]
-#[ignore = "live OpenRouter call; needs OPENROUTER_API_KEY and spends money"]
+#[ignore = "live TypeSafe call; needs TYPESAFE_JEV_API_KEY and spends money"]
 async fn live_openrouter_answers_a_noul() {
     let config = JevConfig::from_env()
         .expect("valid config")
-        .expect("OPENROUTER_API_KEY is set");
+        .expect("TYPESAFE_JEV_API_KEY is set");
     let state = json!({
         "failure_mode": {
             "description": "Order write times out when the primary DB fails over",
@@ -207,7 +207,7 @@ async fn live_openrouter_answers_a_noul() {
             criteria: None,
         },
     )]);
-    let decisions = OpenRouterJudge::new(&config)
+    let decisions = TypeSafeJudge::new(&config)
         .decide(state, questions)
         .await
         .expect("live call succeeds");

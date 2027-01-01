@@ -1,4 +1,4 @@
-//! [`JudgmentModel`] over Jev, via `rig-typesafeai`, pointed at OpenRouter.
+//! [`JudgmentModel`] over Jev, via `rig-typesafeai`, pointed at direct TypeSafe.
 //!
 //! The request is `rig-typesafeai`'s (its [`JevConfig`] wire encodes it and
 //! [`DynamicQuery`] validates questions and answers), sent by rig's HTTP
@@ -214,12 +214,12 @@ fn own_http_client() -> rig_reqwest::ReqwestClient {
     }
 }
 
-/// Jev on OpenRouter's System One endpoint. Every call is bounded by the
+/// Jev on direct TypeSafe's System One endpoint. Every call is bounded by the
 /// configured timeout. Each judge owns its HTTP client and connection pool;
 /// pooled connections are driven by the runtime that opened them, so use a
 /// judge from one tokio runtime (clones share the pool).
 #[derive(Clone)]
-pub struct OpenRouterJudge {
+pub struct TypeSafeJudge {
     model: Model<JevWire, rig_reqwest::ReqwestClient>,
     model_id: String,
     endpoint: String,
@@ -227,9 +227,9 @@ pub struct OpenRouterJudge {
     key: ApiKey,
 }
 
-impl OpenRouterJudge {
+impl TypeSafeJudge {
     /// Build the client from `config`. No network traffic happens here.
-    pub fn new(config: &super::JevConfig) -> OpenRouterJudge {
+    pub fn new(config: &super::JevConfig) -> TypeSafeJudge {
         let wire = JevConfig::new(config.key.expose())
             .model(config.model.as_str())
             .with_endpoint(config.endpoint.as_str());
@@ -344,9 +344,9 @@ impl OpenRouterJudge {
     }
 }
 
-impl fmt::Debug for OpenRouterJudge {
+impl fmt::Debug for TypeSafeJudge {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("OpenRouterJudge")
+        f.debug_struct("TypeSafeJudge")
             .field("model", &self.model_id)
             .field("endpoint", &self.endpoint)
             .field("timeout", &self.timeout)
@@ -356,7 +356,7 @@ impl fmt::Debug for OpenRouterJudge {
 }
 
 #[async_trait::async_trait]
-impl JudgmentModel for OpenRouterJudge {
+impl JudgmentModel for TypeSafeJudge {
     async fn decide(
         &self,
         state: serde_json::Value,
@@ -480,6 +480,6 @@ mod tests {
     #[test]
     fn judge_debug_redacts_key() {
         let config = super::super::JevConfig::new(ApiKey::new("sk-or-v1-secretsecret"));
-        assert!(!format!("{:?}", OpenRouterJudge::new(&config)).contains("secretsecret"));
+        assert!(!format!("{:?}", TypeSafeJudge::new(&config)).contains("secretsecret"));
     }
 }

@@ -56,7 +56,7 @@ time = { version = "0.3", features = ["formatting"] }
 libc = "0.2"
 
 [[example]]
-name = "jev_openrouter_smoke"
+name = "jev_typesafe_smoke"
 required-features = ["jev"]
 
 [dev-dependencies]
